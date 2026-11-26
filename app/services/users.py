@@ -8,12 +8,12 @@ class DuplicateEmailError(ValueError):
     pass
 
 
-def create_user(payload: UserCreateInternal) -> User:
+def create_user(payload: UserCreateInternal, *, session: tuple[str, int] | None = None) -> User:
     values = payload.model_dump(mode="json")
     values["name"] = payload.name.strip()
     values["email"] = str(payload.email).strip().lower()
     try:
-        row = user_repository.create_user(values)
+        row = user_repository.create_user(values, session=session)
     except sqlite3.IntegrityError as error:
         if "users.email" in str(error):
             raise DuplicateEmailError("כתובת הדוא״ל כבר רשומה") from error

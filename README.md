@@ -32,11 +32,14 @@ python -m uvicorn app.main:app --reload
 bayit-mesudar-python/
 ├── app/
 │   ├── api/
+│   │   ├── auth.py           # הרשמה, כניסה, יציאה וזהות נוכחית
 │   │   └── tasks.py          # endpoints של משימות
 │   ├── repositories/
+│   │   ├── sessions.py       # שמירה וביטול של התחברויות
 │   │   ├── tasks.py          # שאילתות משימות
 │   │   └── users.py          # שאילתות משתמשים
 │   ├── services/
+│   │   ├── auth.py           # אימות סיסמאות וניהול התחברויות
 │   │   ├── tasks.py          # כללים עסקיים של משימות
 │   │   └── users.py          # כללים עסקיים של משתמשים
 │   ├── database.py           # חיבור SQLite ויצירת הטבלאות
@@ -56,6 +59,7 @@ bayit-mesudar-python/
 ├── tests/
 │   ├── conftest.py           # fixtures ומסד בדיקות מבודד
 │   ├── test_api.py           # בדיקות API של משימות ובריאות
+│   ├── test_auth.py          # בדיקות API לאימות ול־Session
 │   ├── test_security.py      # בדיקות גיבוב ואימות סיסמאות
 │   └── test_users.py         # בדיקות שכבות המשתמשים
 ├── README.md
@@ -66,31 +70,18 @@ bayit-mesudar-python/
 
 ```mermaid
 flowchart TD
-    Browser["ממשק בדפדפן"] -->|"בקשת HTTP"| Main["FastAPI · main.py"]
-    Main --> Router{"סוג הפעולה"}
-
-    Router -->|"פעולת משימה"| TaskAPI["api/tasks.py"]
-    TaskAPI --> TaskService["services/tasks.py"]
-    TaskService --> TaskRepo["repositories/tasks.py"]
+    Client["דפדפן או לקוח API"] --> Main["FastAPI"]
+    Main --> Tasks["API משימות"]
+    Tasks --> TaskService["שירות משימות"]
+    TaskService --> TaskRepo["מאגר משימות"]
     TaskRepo --> DB[("SQLite")]
-
-    Router -.->|"הרשמה · מתוכנן"| Register["API אימות"]
-    Register -.-> Hash["security.hash_password"]
-    Hash -.-> UserService["services/users.py"]
-    UserService -.-> UserRepo["repositories/users.py"]
-    UserRepo -.-> DB
-
-    Router -.->|"כניסה · מתוכנן"| Login["API אימות"]
-    Login -.-> UserRepo
-    Login -.-> Verify["security.verify_password"]
-    Verify -.-> Session["יצירת Session · מתוכנן"]
-
-    DB -->|"תוצאה"| Response["מודל תשובה"]
-    Session -.-> Response
-    Response -->|"JSON / HTML"| Browser
+    Main --> Auth["API הרשמה, כניסה, יציאה וזהות"]
+    Auth --> AuthService["שירות אימות"]
+    AuthService --> Security["גיבוב ואימות סיסמאות"]
+    AuthService --> Repos["מאגרי משתמשים והתחברויות"]
+    Repos --> DB
+    Auth -->|"תשובה ועוגיית Session לפי הפעולה"| Client
 ```
-
-חץ רציף מייצג זרימה שכבר מחוברת לאפליקציה; חץ מקווקו מייצג רכיב שתוכנן או נבנה חלקית ועדיין אינו חשוף כזרימת API מלאה.
 
 ### כלל תחזוקת התרשימים
 
@@ -100,8 +91,10 @@ flowchart TD
 
 ## מה מפתחים עכשיו
 
-שלב 2 הושלם, כולל עריכת משימה בממשק. כעת נבנית תשתית המשתמשים: טבלת `users`, ולידציה ושכבות נתונים בטוחות. הרשמה, התחברות ושיוך משימות יתווספו במשימות הבאות; אין עדיין endpoint ציבורי למשתמשים.
+ב־`/docs` אפשר לבדוק את `POST /api/auth/register`, ‏`POST /api/auth/login`, ‏`GET /api/auth/me` ו־`POST /api/auth/logout`. הרשמה וכניסה מנפיקות עוגיית `HttpOnly` לשבעה ימים. בפריסה עם HTTPS מאחורי פרוקסי אפשר להגדיר `BAYIT_SECURE_COOKIES=1` כדי לחייב עוגייה מאובטחת. מסכי התחברות והגנה על פעולות המשימות מתוכננים להמשך.
 
 לסדר העבודה המלא: [docs/ROADMAP.md](docs/ROADMAP.md)
+
+אפשר לשנות את משך ההתחברות באמצעות `BAYIT_SESSION_SECONDS` (ברירת מחדל: 604800). ה־Session נשמר בשרת והדפדפן שומר את העוגייה. רשומות שפג תוקפן נדחות מיד וניקוי הרשומות יתווסף בהמשך. לפני פריסה ציבורית נדרשת הגנת CSRF לפעולות משנות מצב גם עם `SameSite=Lax`.
 
 > חשוב: הנתונים מהאתר החי לא הועתקו לגרסה הזו. היא מתחילה עם נתוני דוגמה מקומיים כדי שתוכל ללמוד ולשנות בבטחה.

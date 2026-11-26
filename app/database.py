@@ -54,6 +54,14 @@ def init_db() -> None:
             )
             """
         )
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at INTEGER NOT NULL
+            )
+        """)
         count = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
         if count == 0:
             db.executemany(
