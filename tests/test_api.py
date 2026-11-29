@@ -3,6 +3,13 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
+def sign_in(client: TestClient, email: str = "user@example.com") -> None:
+    response = client.post("/api/auth/register", json={
+        "email": email, "password": "a long test password", "name": "Test",
+    })
+    assert response.status_code == 201
+
+
 def test_health() -> None:
     with TestClient(app) as client:
         response = client.get("/health")
@@ -12,6 +19,7 @@ def test_health() -> None:
 
 def test_create_and_list_task() -> None:
     with TestClient(app) as client:
+        sign_in(client)
         created = client.post(
             "/api/tasks",
             json={"title": "בדיקת משימה", "assignee": "אני", "frequency": "once"},
@@ -24,6 +32,7 @@ def test_create_and_list_task() -> None:
 
 def test_update_task_fields() -> None:
     with TestClient(app) as client:
+        sign_in(client)
         created = client.post(
             "/api/tasks",
             json={"title": "משימה ישנה", "assignee": "כולם", "frequency": "once"},
@@ -62,6 +71,7 @@ def test_update_task_fields() -> None:
 
 def test_update_missing_task_returns_not_found() -> None:
     with TestClient(app) as client:
+        sign_in(client)
         response = client.patch("/api/tasks/999999", json={"title": "לא קיימת"})
 
         assert response.status_code == 404
@@ -70,6 +80,7 @@ def test_update_missing_task_returns_not_found() -> None:
 
 def test_update_task_rejects_invalid_frequency() -> None:
     with TestClient(app) as client:
+        sign_in(client)
         created = client.post("/api/tasks", json={"title": "בדיקת תדירות"})
         task_id = created.json()["id"]
 
@@ -92,4 +103,37 @@ def test_edit_controls_are_served() -> None:
         assert 'data-action="edit"' in script.text
         assert 'method: "PATCH"' in script.text
         assert "messageElement.textContent = error.message" in script.text
+
+
+def test_shared_api_requires_session_and_allows_access_across_users() -> None:
+    from app.api.auth import COOKIE_NAME
+
+    with TestClient(app) as owner, TestClient(app) as other:
+        sign_in(owner, "owner@example.com")
+        task_id = owner.post("/api/tasks", json={"title": "Shared", "assignee": "Test"}).json()["id"]
+        operations = [
+            ("GET", "/api/tasks", {}, 200),
+            ("GET", "/api/users", {}, 200),
+            ("POST", "/api/tasks", {"json": {"title": "New"}}, 201),
+            ("PATCH", f"/api/tasks/{task_id}", {"json": {"title": "Edited"}}, 200),
+            ("DELETE", f"/api/tasks/{task_id}", {}, 204),
+        ]
+        for method, path, kwargs, _ in operations:
+            assert other.request(method, path, **kwargs).status_code == 401
+
+        sign_in(other, "other@example.com")
+        for method, path, kwargs, expected in operations:
+            response = other.request(method, path, **kwargs)
+            assert response.status_code == expected
+            if path == "/api/users":
+                assert len(response.json()) == 2
+                assert all(set(user) == {"id", "name"} for user in response.json())
+            if method == "GET" and path == "/api/tasks":
+                assert any(task["id"] == task_id for task in response.json())
+
+        token = other.cookies[COOKIE_NAME]
+        assert other.post("/api/auth/logout").status_code == 204
+        for method, path, kwargs, _ in operations:
+            response = other.request(method, path, headers={"Cookie": f"{COOKIE_NAME}={token}"}, **kwargs)
+            assert response.status_code == 401
 

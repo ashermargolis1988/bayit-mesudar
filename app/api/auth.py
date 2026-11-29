@@ -5,6 +5,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints
 
 from ..schemas import User
@@ -81,7 +82,10 @@ def login(payload: LoginInput, request: Request, response: Response) -> User:
     return user
 
 
-def current_user(token: SessionCookie = None) -> User:
+session_cookie = APIKeyCookie(name=COOKIE_NAME, auto_error=False)
+
+
+def current_user(token: Annotated[str | None, Depends(session_cookie)]) -> User:
     user = auth.current_user(token) if token else None
     if user is None:
         raise HTTPException(401, "נדרשת התחברות")

@@ -1,10 +1,16 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..schemas import Task, TaskCreate, TaskUpdate
 from ..services import tasks as task_service
+from .auth import current_user
 
 
-router = APIRouter(prefix="/api/tasks", tags=["tasks"])
+router = APIRouter(
+    prefix="/api/tasks",
+    tags=["tasks"],
+    dependencies=[Depends(current_user)],
+    responses={401: {"description": "A valid session is required"}},
+)
 
 
 @router.get("", response_model=list[Task])
