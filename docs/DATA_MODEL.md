@@ -73,10 +73,10 @@ erDiagram
 
 | שדה | סוג | חובה | אילוץ | משמעות |
 |---|---|---:|---|---|
-| `id` | `TEXT` | כן | `PRIMARY KEY` | token אקראי וחזק |
+| `id` | `TEXT` | כן | `PRIMARY KEY` | SHA-256 של token אקראי וחזק |
 | `user_id` | `INTEGER` | כן | `FK → users.id ON DELETE CASCADE` | בעל ה־Session |
 | `created_at` | `TEXT` | כן | זמן UTC | זמן יצירה |
-| `expires_at` | `TEXT` | כן | זמן UTC | תפוגה מוחלטת |
+| `expires_at` | `INTEGER` | כן | Unix timestamp | תפוגה מוחלטת |
 
 ה־Session נשלח בעוגייה עם `HttpOnly`, ‏`SameSite=Lax` ו־`Path=/`. בסביבת production העוגייה חייבת להיות גם `Secure`. התנתקות מוחקת את הרשומה ואת העוגייה. Token לא נכתב ללוג.
 

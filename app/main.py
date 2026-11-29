@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .api.auth import router as auth_router
 from .api.tasks import router as tasks_router
 from .database import init_db
 
@@ -26,6 +27,7 @@ app = FastAPI(
 )
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 app.include_router(tasks_router)
+app.include_router(auth_router)
 
 
 @app.get("/", include_in_schema=False)
