@@ -1,11 +1,23 @@
 from typing import Any
 
 from ..repositories import tasks as task_repository
+from .users import get_user
 from ..schemas import TaskCreate, TaskUpdate
 
 
 class EmptyUpdateError(ValueError):
     pass
+
+
+class InvalidAssigneeError(ValueError):
+    pass
+
+
+def _validate_assignee(user_id: int | None) -> None:
+    if user_id is not None:
+        user = get_user(user_id)
+        if user is None or user.disabled_at is not None:
+            raise InvalidAssigneeError("האחראי חייב להיות משתמש פעיל")
 
 
 def list_tasks(status_filter: str | None = None) -> list[dict[str, Any]]:
@@ -15,7 +27,7 @@ def list_tasks(status_filter: str | None = None) -> list[dict[str, Any]]:
 def create_task(payload: TaskCreate) -> dict[str, Any]:
     values = payload.model_dump(mode="json")
     values["title"] = payload.title.strip()
-    values["assignee"] = payload.assignee.strip() or "כולם"
+    _validate_assignee(payload.assignee_id)
     values["notes"] = payload.notes.strip()
     return task_repository.create_task(values)
 
@@ -26,8 +38,7 @@ def update_task(task_id: int, payload: TaskUpdate) -> dict[str, Any] | None:
         raise EmptyUpdateError("לא נשלחו שדות לעדכון")
     if values.get("title") is not None:
         values["title"] = values["title"].strip()
-    if values.get("assignee") is not None:
-        values["assignee"] = values["assignee"].strip() or "כולם"
+    _validate_assignee(payload.assignee_id)
     if values.get("notes") is not None:
         values["notes"] = values["notes"].strip()
     if values.get("status") == "done":

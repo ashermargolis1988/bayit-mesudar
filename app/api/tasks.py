@@ -20,7 +20,10 @@ def list_tasks(status_filter: str | None = None) -> list[dict]:
 
 @router.post("", response_model=Task, status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreate) -> dict:
-    return task_service.create_task(payload)
+    try:
+        return task_service.create_task(payload)
+    except task_service.InvalidAssigneeError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @router.patch("/{task_id}", response_model=Task)
@@ -29,6 +32,8 @@ def update_task(task_id: int, payload: TaskUpdate) -> dict:
         task = task_service.update_task(task_id, payload)
     except task_service.EmptyUpdateError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+    except task_service.InvalidAssigneeError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     if task is None:
         raise HTTPException(status_code=404, detail="המשימה לא נמצאה")
     return task
