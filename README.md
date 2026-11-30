@@ -32,6 +32,7 @@ python -m uvicorn app.main:app --reload
 bayit-mesudar-python/
 ├── app/
 │   ├── api/
+│   │   ├── users.py          # רשימת משתמשים פעילים למשתמשים מחוברים
 │   │   ├── auth.py           # הרשמה, כניסה, יציאה וזהות נוכחית
 │   │   └── tasks.py          # endpoints של משימות
 │   ├── repositories/
@@ -71,7 +72,10 @@ bayit-mesudar-python/
 ```mermaid
 flowchart TD
     Client["דפדפן או לקוח API"] --> Main["FastAPI"]
-    Main --> Tasks["API משימות"]
+    Main --> Access["אימות Session למרחב המשותף"]
+    Access --> Tasks["API משימות"]
+    Access --> Users["API רשימת משתמשים"]
+    Users --> Repos
     Tasks --> TaskService["שירות משימות"]
     TaskService --> TaskRepo["מאגר משימות"]
     TaskRepo --> DB[("SQLite")]
@@ -91,7 +95,9 @@ flowchart TD
 
 ## מה מפתחים עכשיו
 
-ב־`/docs` אפשר לבדוק את `POST /api/auth/register`, ‏`POST /api/auth/login`, ‏`GET /api/auth/me` ו־`POST /api/auth/logout`. הרשמה וכניסה מנפיקות עוגיית `HttpOnly` לשבעה ימים. בפריסה עם HTTPS מאחורי פרוקסי אפשר להגדיר `BAYIT_SECURE_COOKIES=1` כדי לחייב עוגייה מאובטחת. מסכי התחברות והגנה על פעולות המשימות מתוכננים להמשך.
+ב־`/docs` אפשר להירשם או להתחבר, ואז לבדוק את הנתיבים המוגנים מאותו דפדפן. הרשמה וכניסה מנפיקות עוגיית `HttpOnly`. בפריסה עם HTTPS מאחורי פרוקסי אפשר להגדיר `BAYIT_SECURE_COOKIES=1` כדי לחייב עוגייה מאובטחת. מסכי הכניסה בממשק יתווספו בהמשך.
+
+נתיבי `/api/tasks` ו־`GET /api/users` דורשים Session תקף ומחזירים `401` בלעדיו. כל משתמש מחובר יכול לראות ולנהל את כל המשימות. שדה האחראי מציין אחריות בלבד. רשימת המשתמשים כוללת מזהה ושם של משתמשים פעילים. הרשמה, כניסה ובדיקת בריאות זמינות לציבור. לפני פריסה ציבורית נדרשות הגנת CSRF והגבלת קצב.
 
 לסדר העבודה המלא: [docs/ROADMAP.md](docs/ROADMAP.md)
 
