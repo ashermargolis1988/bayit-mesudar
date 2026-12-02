@@ -1,12 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api.auth import COOKIE_NAME
-from app.main import app
 from app.services import auth
 
 
-def test_auth_session_lifecycle() -> None:
-    credentials = {"email": "User@example.com", "password": "a long test password"}
+pytestmark = pytest.mark.api
+
+
+def test_auth_session_lifecycle(app, credentials) -> None:
+    credentials = credentials("User@example.com")
     with TestClient(app) as client:
         assert client.get("/api/auth/me").status_code == 401
         response = client.post("/api/auth/register", json={**credentials, "name": "Test"})
@@ -27,7 +30,7 @@ def test_auth_session_lifecycle() -> None:
         assert client.post("/api/auth/register", json={**credentials, "name": "Other"}).status_code == 409
 
 
-def test_auth_errors_do_not_echo_credentials() -> None:
+def test_auth_errors_do_not_echo_credentials(app) -> None:
     with TestClient(app) as client:
         response = client.post("/api/auth/register", json={"password": "short-secret"})
         assert response.status_code == 422
@@ -36,11 +39,11 @@ def test_auth_errors_do_not_echo_credentials() -> None:
         assert wrong.status_code == 401
 
 
-def test_expired_and_forged_sessions_are_rejected(monkeypatch) -> None:
+def test_expired_and_forged_sessions_are_rejected(app, monkeypatch, credentials) -> None:
     monkeypatch.setattr(auth, "time", lambda: 100)
     with TestClient(app, base_url="https://testserver") as client:
         result = client.post("/api/auth/register", json={
-            "email": "user@example.com", "password": "a long test password", "name": "Test",
+            **credentials(), "name": "Test",
         })
         assert result.status_code == 201
         assert "Secure" in result.headers["set-cookie"]
@@ -52,9 +55,7 @@ def test_expired_and_forged_sessions_are_rejected(monkeypatch) -> None:
             }).json() == other.post("/api/auth/login", json={
                 "email": "missing@example.com", "password": "wrong",
             }).json()
-            logged_in = other.post("/api/auth/login", json={
-                "email": "user@example.com", "password": "a long test password",
-            })
+            logged_in = other.post("/api/auth/login", json=credentials())
             assert logged_in.status_code == 200
             assert other.cookies[COOKIE_NAME] != token
         monkeypatch.setattr(auth, "time", lambda: 100 + auth.SESSION_SECONDS)
