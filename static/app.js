@@ -55,7 +55,7 @@ async function loadTasks() {
                 <div>
                   <h3>${escapeHtml(task.title)}</h3>
                   <p>
-                    ${escapeHtml(task.assignee)}
+                    ${escapeHtml(task.assignee?.name ?? "ללא אחראי")}
                     · ${labels[task.frequency]}
                     ${task.due_date ? ` · ${task.due_date}` : ""}
                   </p>
@@ -91,7 +91,6 @@ async function loadTasks() {
 function resetForm() {
   editingTaskId = null;
   formElement.reset();
-  document.querySelector("#assignee").value = "כולם";
   formTitleElement.textContent = "משימה חדשה";
   submitButtonElement.textContent = "הוספת משימה";
   cancelEditElement.hidden = true;
@@ -100,7 +99,6 @@ function resetForm() {
 function startEditing(task) {
   editingTaskId = task.id;
   document.querySelector("#title").value = task.title;
-  document.querySelector("#assignee").value = task.assignee;
   document.querySelector("#due-date").value = task.due_date || "";
   document.querySelector("#frequency").value = task.frequency;
   formTitleElement.textContent = "עריכת משימה";
@@ -131,7 +129,6 @@ formElement.addEventListener("submit", async (event) => {
   event.preventDefault();
   const payload = {
     title: document.querySelector("#title").value,
-    assignee: document.querySelector("#assignee").value || "כולם",
     due_date: document.querySelector("#due-date").value || null,
     frequency: document.querySelector("#frequency").value,
   };

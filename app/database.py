@@ -62,6 +62,12 @@ def init_db() -> None:
                 expires_at INTEGER NOT NULL
             )
         """)
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)")}
+        if "assignee_id" not in columns:
+            db.execute(
+                "ALTER TABLE tasks ADD COLUMN assignee_id INTEGER "
+                "REFERENCES users(id) ON DELETE SET NULL"
+            )
         count = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
         if count == 0:
             db.executemany(

@@ -22,7 +22,7 @@ def test_create_and_list_task() -> None:
         sign_in(client)
         created = client.post(
             "/api/tasks",
-            json={"title": "בדיקת משימה", "assignee": "אני", "frequency": "once"},
+            json={"title": "בדיקת משימה", "frequency": "once"},
         )
         assert created.status_code == 201
         task_id = created.json()["id"]
@@ -35,7 +35,7 @@ def test_update_task_fields() -> None:
         sign_in(client)
         created = client.post(
             "/api/tasks",
-            json={"title": "משימה ישנה", "assignee": "כולם", "frequency": "once"},
+            json={"title": "משימה ישנה", "frequency": "once"},
         )
         task_id = created.json()["id"]
 
@@ -43,7 +43,7 @@ def test_update_task_fields() -> None:
             f"/api/tasks/{task_id}",
             json={
                 "title": "משימה מעודכנת",
-                "assignee": "אשר",
+                "assignee_id": client.get("/api/auth/me").json()["id"],
                 "due_date": "2026-11-20",
                 "frequency": "weekly",
             },
@@ -52,7 +52,7 @@ def test_update_task_fields() -> None:
         assert updated.status_code == 200
         expected_fields = {
             "title": "משימה מעודכנת",
-            "assignee": "אשר",
+            "assignee": {"id": client.get("/api/auth/me").json()["id"], "name": "Test"},
             "due_date": "2026-11-20",
             "frequency": "weekly",
         }
@@ -64,7 +64,7 @@ def test_update_task_fields() -> None:
             task for task in client.get("/api/tasks").json() if task["id"] == task_id
         )
         assert listed_task["title"] == "משימה מעודכנת"
-        assert listed_task["assignee"] == "אשר"
+        assert listed_task["assignee"] == expected_fields["assignee"]
         assert listed_task["due_date"] == "2026-11-20"
         assert listed_task["frequency"] == "weekly"
 
@@ -110,7 +110,8 @@ def test_shared_api_requires_session_and_allows_access_across_users() -> None:
 
     with TestClient(app) as owner, TestClient(app) as other:
         sign_in(owner, "owner@example.com")
-        task_id = owner.post("/api/tasks", json={"title": "Shared", "assignee": "Test"}).json()["id"]
+        user_id = owner.get("/api/auth/me").json()["id"]
+        task_id = owner.post("/api/tasks", json={"title": "Shared", "assignee_id": user_id}).json()["id"]
         operations = [
             ("GET", "/api/tasks", {}, 200),
             ("GET", "/api/users", {}, 200),
@@ -125,6 +126,8 @@ def test_shared_api_requires_session_and_allows_access_across_users() -> None:
         for method, path, kwargs, expected in operations:
             response = other.request(method, path, **kwargs)
             assert response.status_code == expected
+            if method == "PATCH":
+                assert response.json()["assignee_id"] == user_id
             if path == "/api/users":
                 assert len(response.json()) == 2
                 assert all(set(user) == {"id", "name"} for user in response.json())
@@ -136,4 +139,27 @@ def test_shared_api_requires_session_and_allows_access_across_users() -> None:
         for method, path, kwargs, _ in operations:
             response = other.request(method, path, headers={"Cookie": f"{COOKIE_NAME}={token}"}, **kwargs)
             assert response.status_code == 401
+
+
+def test_assignment_can_be_changed_and_cleared() -> None:
+    from app.database import connection
+
+    with TestClient(app) as client, TestClient(app) as other:
+        sign_in(client)
+        sign_in(other, "other@example.com")
+        first = client.get("/api/auth/me").json()["id"]
+        second = other.get("/api/auth/me").json()["id"]
+        rows = client.get("/api/tasks").json()
+        assert rows and all(task["assignee"] is None for task in rows)
+        created = client.post("/api/tasks", json={"title": "Unassigned"}).json()
+        assert created["assignee_id"] is None
+        path = f"/api/tasks/{created['id']}"
+        for user_id in (first, second, None):
+            result = client.patch(path, json={"assignee_id": user_id})
+            assert result.status_code == 200
+            assert result.json()["assignee_id"] == user_id
+        assert client.patch(path, json={"assignee_id": 999999}).status_code == 422
+        with connection() as db:
+            db.execute("UPDATE users SET disabled_at = CURRENT_TIMESTAMP WHERE id = ?", (second,))
+        assert client.post("/api/tasks", json={"title": "Invalid", "assignee_id": second}).status_code == 422
 

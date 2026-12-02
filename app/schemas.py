@@ -34,7 +34,7 @@ class User(BaseModel):
 
 class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
-    assignee: str = Field(default="כולם", max_length=60)
+    assignee_id: int | None = None
     due_date: date | None = None
     frequency: TaskFrequency = "once"
     notes: str = Field(default="", max_length=500)
@@ -42,17 +42,23 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120)
-    assignee: str | None = Field(default=None, max_length=60)
+    assignee_id: int | None = None
     due_date: date | None = None
     frequency: TaskFrequency | None = None
     notes: str | None = Field(default=None, max_length=500)
     status: TaskStatus | None = None
 
 
+class Assignee(BaseModel):
+    id: int
+    name: str
+
+
 class Task(BaseModel):
     id: int
     title: str
-    assignee: str
+    assignee_id: int | None
+    assignee: Assignee | None
     due_date: date | None
     frequency: TaskFrequency
     notes: str
