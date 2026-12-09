@@ -8,6 +8,8 @@ from app.repositories import users as user_repository
 from app.schemas import UserCreateInternal
 from app.services import users as user_service
 
+pytestmark = pytest.mark.api
+
 
 @pytest.fixture(autouse=True)
 def initialized_database() -> None:

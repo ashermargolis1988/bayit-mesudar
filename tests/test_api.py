@@ -1,23 +1,16 @@
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+pytestmark = pytest.mark.api
 
 
-def sign_in(client: TestClient, email: str = "user@example.com") -> None:
-    response = client.post("/api/auth/register", json={
-        "email": email, "password": "a long test password", "name": "Test",
-    })
-    assert response.status_code == 201
+def test_health(client) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
-def test_health() -> None:
-    with TestClient(app) as client:
-        response = client.get("/health")
-        assert response.status_code == 200
-        assert response.json() == {"status": "ok"}
-
-
-def test_create_and_list_task() -> None:
+def test_create_and_list_task(app, sign_in) -> None:
     with TestClient(app) as client:
         sign_in(client)
         created = client.post(
@@ -30,7 +23,7 @@ def test_create_and_list_task() -> None:
         assert any(task["id"] == task_id for task in listed.json())
 
 
-def test_update_task_fields() -> None:
+def test_update_task_fields(app, sign_in) -> None:
     with TestClient(app) as client:
         sign_in(client)
         created = client.post(
@@ -69,7 +62,7 @@ def test_update_task_fields() -> None:
         assert listed_task["frequency"] == "weekly"
 
 
-def test_update_missing_task_returns_not_found() -> None:
+def test_update_missing_task_returns_not_found(app, sign_in) -> None:
     with TestClient(app) as client:
         sign_in(client)
         response = client.patch("/api/tasks/999999", json={"title": "לא קיימת"})
@@ -78,7 +71,7 @@ def test_update_missing_task_returns_not_found() -> None:
         assert response.json()["detail"] == "המשימה לא נמצאה"
 
 
-def test_update_task_rejects_invalid_frequency() -> None:
+def test_update_task_rejects_invalid_frequency(app, sign_in) -> None:
     with TestClient(app) as client:
         sign_in(client)
         created = client.post("/api/tasks", json={"title": "בדיקת תדירות"})
@@ -91,7 +84,7 @@ def test_update_task_rejects_invalid_frequency() -> None:
         assert response.status_code == 422
 
 
-def test_edit_controls_are_served() -> None:
+def test_edit_controls_are_served(app) -> None:
     with TestClient(app) as client:
         page = client.get("/")
         script = client.get("/static/app.js")
@@ -105,7 +98,7 @@ def test_edit_controls_are_served() -> None:
         assert "messageElement.textContent = error.message" in script.text
 
 
-def test_shared_api_requires_session_and_allows_access_across_users() -> None:
+def test_shared_api_requires_session_and_allows_access_across_users(app, sign_in) -> None:
     from app.api.auth import COOKIE_NAME
 
     with TestClient(app) as owner, TestClient(app) as other:
@@ -141,7 +134,7 @@ def test_shared_api_requires_session_and_allows_access_across_users() -> None:
             assert response.status_code == 401
 
 
-def test_assignment_can_be_changed_and_cleared() -> None:
+def test_assignment_can_be_changed_and_cleared(app, sign_in) -> None:
     from app.database import connection
 
     with TestClient(app) as client, TestClient(app) as other:

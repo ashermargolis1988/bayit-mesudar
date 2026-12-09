@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "unit: isolated logic without HTTP or a browser",
+    "api: API and persistence integration without a browser",
+    "e2e: browser flows",
+]
