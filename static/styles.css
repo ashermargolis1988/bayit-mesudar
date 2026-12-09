@@ -28,5 +28,13 @@ form button.cancel { color: #274f43; background: #edf4ef; }
 .delete { color: #a44d32; }
 #message { color: #a12727; }
 .empty { color: #6a746f; text-align: center; padding: 28px; }
+form label { display: grid; gap: 4px; min-width: 0; }
+form input, form select { width: 100%; min-width: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #274f43; outline-offset: 2px; }
+.account { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#auth-form { grid-template-columns: minmax(0, 1fr); max-width: 420px; }
+.task > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { header, .task, .form-actions { flex-wrap: wrap; } }
 @media (max-width: 760px) { header { align-items: flex-start; } form { grid-template-columns: 1fr; } }
 

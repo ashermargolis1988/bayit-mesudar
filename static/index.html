@@ -21,24 +21,45 @@
         <a href="/docs" target="_blank">תיעוד API</a>
       </header>
 
+      <p id="auth-status" role="status">בודק התחברות…</p>
+      <section id="auth-panel" class="card" hidden>
+        <h2 id="auth-title">התחברות</h2>
+        <form id="auth-form">
+          <label id="name-field" hidden>שם <input id="auth-name" maxlength="80" autocomplete="name" disabled /></label>
+          <label>דוא״ל <input id="auth-email" type="email" autocomplete="email" required /></label>
+          <label>סיסמה <input id="auth-password" type="password" autocomplete="current-password" maxlength="128" required /></label>
+          <label id="confirm-field" hidden>אימות סיסמה <input id="auth-confirm" type="password" autocomplete="new-password" disabled /></label>
+          <div class="form-actions">
+            <button id="auth-submit" type="submit">התחברות</button>
+            <button id="auth-switch" class="cancel" type="button">מעבר להרשמה</button>
+          </div>
+        </form>
+      </section>
+
+      <div id="workspace" hidden>
+      <section class="card account">
+        <span>מחובר/ת בתור <strong id="account-name"></strong></span>
+        <button id="logout" type="button">התנתקות</button>
+      </section>
       <section class="card">
         <h2 id="form-title">משימה חדשה</h2>
 
         <form id="task-form">
-          <input
+          <label>כותרת <input
             id="title"
             required
             maxlength="120"
             placeholder="מה צריך לעשות?"
-          />
+          /></label>
 
-          <input id="due-date" type="date" />
+          <label>אחראי/ת <select id="assignee" disabled><option value="">ללא אחראי</option></select></label>
+          <label>תאריך יעד <input id="due-date" type="date" /></label>
 
-          <select id="frequency">
+          <label>תדירות <select id="frequency">
             <option value="once">חד-פעמית</option>
             <option value="daily">יומית</option>
             <option value="weekly">שבועית</option>
-          </select>
+          </select></label>
 
           <div class="form-actions">
             <button id="submit-button" type="submit">
@@ -59,7 +80,7 @@
 
       <section class="card">
         <div class="list-heading">
-          <h2>המשימות שלי</h2>
+          <h2>משימות משותפות</h2>
           <span id="counter"></span>
         </div>
 
@@ -67,6 +88,7 @@
 
         <div id="tasks" class="tasks"></div>
       </section>
+      </div>
     </main>
 
     <script src="/static/app.js" defer></script>
