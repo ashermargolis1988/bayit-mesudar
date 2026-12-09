@@ -3,6 +3,8 @@ import hashlib
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 from app.security import hash_password, password_needs_rehash, verify_password
 
 

@@ -20,24 +20,29 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(
-    title="הבית המסודר API",
-    description="גרסת לימוד מקומית ב-Python, FastAPI ו-SQLite",
-    version="0.1.0",
-    lifespan=lifespan,
-)
-app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
-app.include_router(tasks_router)
-app.include_router(auth_router)
-app.include_router(users_router)
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="הבית המסודר API",
+        description="גרסת לימוד מקומית ב-Python, FastAPI ו-SQLite",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+    app.include_router(tasks_router)
+    app.include_router(auth_router)
+    app.include_router(users_router)
+    app.add_api_route("/", home, include_in_schema=False)
+    app.add_api_route("/health", health)
+    return app
 
 
-@app.get("/", include_in_schema=False)
 def home() -> FileResponse:
     return FileResponse(ROOT / "static" / "index.html")
 
 
-@app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+app = create_app()
 
