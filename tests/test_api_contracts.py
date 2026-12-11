@@ -18,11 +18,11 @@ def clients():
         yield first, second
 
 
-def register(client, label):
+def register(client, label, password="a long test password"):
     payload = {
         "name": label,
         "email": f"{label.lower()}@example.com",
-        "password": "a long test password",
+        "password": password,
     }
     response = client.post("/api/auth/register", json=payload)
     assert response.status_code == 201, response.text
@@ -48,7 +48,7 @@ def test_auth_response_contract(clients, monkeypatch):
     assert anonymous.get("/health").json() == {"status": "ok"}
     assert anonymous.get("/api/auth/me").status_code == 401
 
-    payload, created = register(client, "Test")
+    payload, created = register(client, "Test", password="stonewax")
     user = created.json()
     assert set(user) == {"id", "name", "email", "created_at", "disabled_at"}
     assert created.headers["content-type"] == "application/json"
@@ -57,9 +57,9 @@ def test_auth_response_contract(clients, monkeypatch):
 
     duplicate = anonymous.post("/api/auth/register", json={**payload, "email": payload["email"].upper()})
     assert duplicate.status_code == 409
-    invalid = anonymous.post("/api/auth/register", json={**payload, "password": "secret-short"})
+    invalid = anonymous.post("/api/auth/register", json={**payload, "password": "seagull"})
     assert invalid.status_code == 422
-    assert "secret-short" not in invalid.text
+    assert "seagull" not in invalid.text
     assert all(set(error) == {"loc", "type"} for error in invalid.json()["detail"])
     failures = [
         anonymous.post("/api/auth/login", json={"email": email, "password": "wrong"})
