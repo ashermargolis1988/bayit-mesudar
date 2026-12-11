@@ -8,7 +8,7 @@ from fastapi.routing import APIRoute
 from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints
 
-from ..schemas import User
+from ..schemas import AuthValidationResponse, ErrorResponse, User
 from ..security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from ..services import auth
 from ..services.users import DuplicateEmailError
@@ -36,7 +36,13 @@ class AuthRoute(APIRoute):
         return handle
 
 
-router = APIRouter(prefix="/api/auth", tags=["auth"], route_class=AuthRoute)
+router = APIRouter(
+    prefix="/api/auth",
+    tags=["auth"],
+    route_class=AuthRoute,
+)
+
+AUTH_VALIDATION = {"model": AuthValidationResponse, "description": "Invalid registration or login fields"}
 
 
 class LoginInput(BaseModel):
@@ -62,7 +68,14 @@ def _set_session(response: Response, request: Request, token: str) -> None:
     )
 
 
-@router.post("/register", status_code=201)
+@router.post(
+    "/register",
+    status_code=201,
+    responses={
+        409: {"model": ErrorResponse, "description": "Email is already registered"},
+        422: AUTH_VALIDATION,
+    },
+)
 def register(payload: RegisterInput, request: Request, response: Response) -> User:
     try:
         user, token = auth.register(payload.name, str(payload.email), payload.password.get_secret_value())
@@ -72,7 +85,13 @@ def register(payload: RegisterInput, request: Request, response: Response) -> Us
     return user
 
 
-@router.post("/login")
+@router.post(
+    "/login",
+    responses={
+        401: {"model": ErrorResponse, "description": "Invalid email or password"},
+        422: AUTH_VALIDATION,
+    },
+)
 def login(payload: LoginInput, request: Request, response: Response) -> User:
     result = auth.login(str(payload.email), payload.password.get_secret_value())
     if result is None:
@@ -92,7 +111,7 @@ def current_user(token: Annotated[str | None, Depends(session_cookie)]) -> User:
     return user
 
 
-@router.get("/me")
+@router.get("/me", responses={401: {"model": ErrorResponse, "description": "A valid session is required"}})
 def me(user: Annotated[User, Depends(current_user)]) -> User:
     return user
 

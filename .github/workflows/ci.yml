@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
+    inputs:
+      compatibility:
+        description: Run the weekly Firefox and WebKit checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,7 +24,7 @@ concurrency:
 jobs:
   python:
     name: Python (${{ matrix.suite }})
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.compatibility
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -53,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(github.event_name == 'schedule' && '["firefox","webkit"]' || '["chromium"]') }}
+        browser: ${{ fromJSON((github.event_name == 'schedule' || inputs.compatibility) && '["firefox","webkit"]' || '["chromium"]') }}
     env:
       IMAGE: bayit-mesudar:${{ github.sha }}
       BASE_URL: http://127.0.0.1:8000

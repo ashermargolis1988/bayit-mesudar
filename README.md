@@ -135,7 +135,7 @@ docker compose down
 
 Compose מפרסם את השרת בממשק המקומי ושומר את SQLite ב־volume בשם `bayit-data`. אפשר לשנות את הפורט עם `BAYIT_PORT` ואת נתיב מסד SQLite בהרצה ישירה עם `BAYIT_DB_PATH`. הנתיב `/health/live` בודק שהשרת מגיב והנתיב `/health/ready` בודק גם גישה לטבלאות.
 
-GitHub Actions מריץ בדיקות יחידה ו־API, בונה image ומריץ נגדה smoke ו־Chromium בכל PR ועדכון של `main`. הרצה שבועית בודקת גם Firefox ו־WebKit. בהרצה ירוקה על `main` ה־image שנבדקה נשמרת כ־artifact לפי SHA למשך שבעה ימים.
+GitHub Actions מריץ בדיקות יחידה ו־API, בונה image ומריץ נגדה smoke ו־Chromium בכל PR ועדכון של `main`. הרצה שבועית בודקת גם Firefox ו־WebKit. אפשר להפעיל אותה גם ידנית על ידי בחירה ב־`compatibility` במסך Run workflow. בהרצה ירוקה על `main` ה־image שנבדקה נשמרת כ־artifact לפי SHA למשך שבעה ימים.
 
 ## מה מפתחים עכשיו
 

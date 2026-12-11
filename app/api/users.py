@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from ..schemas import ErrorResponse
 from ..services.users import list_active_users
 from .auth import current_user
 
@@ -14,7 +15,7 @@ router = APIRouter(
     prefix="/api/users",
     tags=["users"],
     dependencies=[Depends(current_user)],
-    responses={401: {"description": "A valid session is required"}},
+    responses={401: {"model": ErrorResponse, "description": "A valid session is required"}},
 )
 
 

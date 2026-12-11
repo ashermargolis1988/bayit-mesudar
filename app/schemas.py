@@ -8,6 +8,27 @@ TaskStatus = Literal["open", "done"]
 TaskFrequency = Literal["once", "daily", "weekly"]
 
 
+class ErrorResponse(BaseModel):
+    detail: str
+
+
+class FieldError(BaseModel):
+    loc: list[str | int]
+    type: str
+
+
+class AuthValidationResponse(BaseModel):
+    detail: list[FieldError]
+
+
+class TaskFieldError(FieldError):
+    msg: str
+
+
+class TaskValidationResponse(BaseModel):
+    detail: str | list[TaskFieldError]
+
+
 class UserCreateInternal(BaseModel):
     name: str
     email: EmailStr
