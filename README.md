@@ -59,13 +59,21 @@ bayit-mesudar-python/
 │   └── styles.css            # עיצוב ו־RTL
 ├── tests/
 │   ├── conftest.py           # fixtures ומסד בדיקות מבודד
+│   ├── e2e/                  # תרחישי דפדפן ב־Playwright
+│   ├── smoke_image.py        # בדיקת HTTP של image רצה
 │   ├── test_api.py           # בדיקות API של משימות ובריאות
+│   ├── test_api_contracts.py # חוזי HTTP, עוגיות ו־OpenAPI
 │   ├── test_auth.py          # בדיקות API לאימות ול־Session
 │   ├── test_security.py      # בדיקות גיבוב ואימות סיסמאות
 │   └── test_users.py         # בדיקות שכבות המשתמשים
+├── .github/workflows/ci.yml  # בדיקות ובניית image ב־GitHub Actions
+├── Dockerfile
+├── compose.yaml
 ├── README.md
 ├── pyproject.toml            # הגדרות וקטגוריות Pytest
-└── requirements.txt
+├── requirements-runtime.txt # תלויות להרצת השרת
+├── requirements.txt         # תלויות פיתוח ובדיקות API
+└── requirements-e2e.txt     # תלויות אופציונליות לבדיקות דפדפן
 ```
 
 ## זרימת הפעולות
@@ -101,12 +109,33 @@ flowchart TD
 ```text
 python -m pytest -c pyproject.toml -m unit
 python -m pytest -c pyproject.toml -m "unit or api"
-python -m pytest -c pyproject.toml
 ```
 
-הפקודות מריצות בהתאמה בדיקות יחידה, את הסוויטה המהירה ללא דפדפן ואת כל הבדיקות הזמינות. לסינון שכבת האינטגרציה בלבד משתמשים ב־`-m api`. הסימון `e2e` שמור ל־Playwright במשימה #20. כרגע `-m e2e` לא אוסף בדיקות ומחזיר קוד יציאה 5.
+הפקודות מריצות בדיקות יחידה ואת הסוויטה המהירה ללא דפדפן. לסינון בדיקות האינטגרציה בלבד משתמשים ב־`-m api`.
 
 בדיקות אינטגרציה משתמשות ב־SQLite זמני ונפרד לכל בדיקה. ה־fixtures המשותפים מספקים אפליקציה חדשה, לקוח HTTP והרשמה שמנפיקה Session אמיתי.
+
+### בדיקות דפדפן
+
+```text
+python -m pip install -r requirements-e2e.txt
+python -m playwright install chromium
+python -m pytest -c pyproject.toml -m e2e --tracing retain-on-failure --screenshot only-on-failure --video retain-on-failure
+```
+
+ברירת המחדל מריצה שרת על פורט פנוי עם מסד זמני. אפשר להגדיר `BAYIT_E2E_BASE_URL` או להעביר `--base-url` כדי להריץ מול שרת בדיקות. הבדיקות יוצרות בו חשבונות דמה, לכן יש להשתמש בסביבה זמנית שמיועדת לבדיקות. הקבצים מכשל נשמרים ב־`test-results/`.
+
+### Docker ו־CI
+
+```text
+docker compose up --build -d
+python tests/smoke_image.py http://127.0.0.1:8000
+docker compose down
+```
+
+Compose מפרסם את השרת בממשק המקומי ושומר את SQLite ב־volume בשם `bayit-data`. אפשר לשנות את הפורט עם `BAYIT_PORT` ואת נתיב מסד SQLite בהרצה ישירה עם `BAYIT_DB_PATH`. הנתיב `/health/live` בודק שהשרת מגיב והנתיב `/health/ready` בודק גם גישה לטבלאות.
+
+GitHub Actions מריץ בדיקות יחידה ו־API, בונה image ומריץ נגדה smoke ו־Chromium בכל PR ועדכון של `main`. הרצה שבועית בודקת גם Firefox ו־WebKit. בהרצה ירוקה על `main` ה־image שנבדקה נשמרת כ־artifact לפי SHA למשך שבעה ימים.
 
 ## מה מפתחים עכשיו
 

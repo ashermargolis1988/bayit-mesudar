@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (${{ matrix.suite }})
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, api]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements.txt
+      - if: matrix.suite == 'unit'
+        run: |
+          git diff --check HEAD^ HEAD
+          node --check static/app.js
+          python -m compileall -q app tests
+      - run: python -m pytest -c pyproject.toml -m "$TEST_SUITE"
+        env:
+          TEST_SUITE: ${{ matrix.suite }}
+
+  docker:
+    name: Docker and browser (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(github.event_name == 'schedule' && '["firefox","webkit"]' || '["chromium"]') }}
+    env:
+      IMAGE: bayit-mesudar:${{ github.sha }}
+      BASE_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Build the runtime image
+        run: |
+          docker compose config --quiet
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
+          test "$(docker run --rm --entrypoint id "$IMAGE" -u)" = 10001
+      - name: Start and smoke-test the image
+        run: |
+          docker run -d --name bayit-ci -p 127.0.0.1:8000:8000 "$IMAGE"
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
+            --max-time 2 --retry-max-time 30 "$BASE_URL/health/ready"
+          python tests/smoke_image.py "$BASE_URL"
+      - name: Install the browser
+        run: |
+          python -m pip install -r requirements-e2e.txt
+          python -m playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Run browser tests
+        run: |
+          python -m pytest -c pyproject.toml -m e2e --browser "$BROWSER" \
+            --base-url "$BASE_URL" --tracing retain-on-failure \
+            --screenshot only-on-failure --video retain-on-failure
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: Print application logs on failure
+        if: failure()
+        run: docker logs bayit-ci
+        continue-on-error: true
+      - name: Upload browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Save the tested main image
+        if: github.event_name == 'push'
+        run: docker save "$IMAGE" | gzip > bayit-mesudar.tar.gz
+      - name: Upload the tested main image
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bayit-mesudar-${{ github.sha }}
+          path: bayit-mesudar.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
