@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${BAYIT_PORT:-8000}:8000"
+    environment:
+      BAYIT_SECURE_COOKIES: "${BAYIT_SECURE_COOKIES:-0}"
+      UVICORN_LOG_LEVEL: "${UVICORN_LOG_LEVEL:-info}"
+    volumes:
+      - bayit-data:/app/data
+    stop_grace_period: 20s
+
+volumes:
+  bayit-data:

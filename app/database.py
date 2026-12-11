@@ -1,11 +1,12 @@
+import os
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Iterator
 
 
 ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = ROOT / "data" / "bayit_mesudar.db"
+DB_PATH = Path(os.getenv("BAYIT_DB_PATH") or ROOT / "data" / "bayit_mesudar.db")
 
 
 @contextmanager
@@ -85,4 +86,16 @@ def init_db() -> None:
 
 def row_to_dict(row: sqlite3.Row) -> dict:
     return dict(row)
+
+
+def database_ready() -> bool:
+    try:
+        uri = f"{DB_PATH.resolve().as_uri()}?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+            db.execute("SELECT id FROM users LIMIT 1")
+            db.execute("SELECT id FROM tasks LIMIT 1")
+            db.execute("SELECT id FROM sessions LIMIT 1")
+    except (OSError, sqlite3.Error):
+        return False
+    return True
 

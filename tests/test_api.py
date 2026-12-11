@@ -10,6 +10,20 @@ def test_health(client) -> None:
     assert response.json() == {"status": "ok"}
 
 
+def test_liveness_and_readiness_are_independent(client) -> None:
+    from app import database
+
+    assert client.get("/health/live").json() == {"status": "ok"}
+    assert client.get("/health/ready").json() == {"status": "ok"}
+    database.DB_PATH.unlink()
+
+    assert client.get("/health/live").status_code == 200
+    response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+    assert not database.DB_PATH.exists()
+
+
 def test_create_and_list_task(app, sign_in) -> None:
     with TestClient(app) as client:
         sign_in(client)
@@ -155,4 +169,30 @@ def test_assignment_can_be_changed_and_cleared(app, sign_in) -> None:
         with connection() as db:
             db.execute("UPDATE users SET disabled_at = CURRENT_TIMESTAMP WHERE id = ?", (second,))
         assert client.post("/api/tasks", json={"title": "Invalid", "assignee_id": second}).status_code == 422
+
+
+def test_disabled_and_deleted_assignees_do_not_remove_tasks(app, sign_in) -> None:
+    from app.database import connection
+
+    with TestClient(app) as client, TestClient(app) as assignee:
+        sign_in(client)
+        user_id = sign_in(assignee, "disabled@example.com")["id"]
+        created = client.post("/api/tasks", json={"title": "Shared", "assignee_id": user_id})
+        assert created.status_code == 201
+        task_id = created.json()["id"]
+
+        with connection() as db:
+            db.execute("UPDATE users SET disabled_at = CURRENT_TIMESTAMP WHERE id = ?", (user_id,))
+        assert assignee.get("/api/auth/me").status_code == 401
+        assert all(user["id"] != user_id for user in client.get("/api/users").json())
+        updated = client.patch(f"/api/tasks/{task_id}", json={"title": "Still shared"})
+        assert updated.status_code == 200
+        assert updated.json()["assignee_id"] == user_id
+
+        with connection() as db:
+            db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        saved = next(task for task in client.get("/api/tasks").json() if task["id"] == task_id)
+        assert saved["title"] == "Still shared"
+        assert saved["assignee_id"] is None
+        assert saved["assignee"] is None
 

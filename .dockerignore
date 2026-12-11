@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!requirements-runtime.txt
+!app/
+!app/**
+!static/
+!static/**
+**/__pycache__/
+**/*.pyc
