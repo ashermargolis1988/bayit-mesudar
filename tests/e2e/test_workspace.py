@@ -11,7 +11,7 @@ def test_shared_workspace(page, new_context, credentials, site_url):
     run_id = uuid4().hex
     alice_name = f"אור {run_id[:8]}"
     bob_name = f"גל {run_id[:8]}"
-    alice = credentials(f"alice-{run_id}@example.com")
+    alice = {**credentials(f"alice-{run_id}@example.com"), "password": "stonewax"}
     bob = credentials(f"bob-{run_id}@example.com")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -31,7 +31,9 @@ def test_shared_workspace(page, new_context, credentials, site_url):
     page.get_by_role("button", name="מעבר להרשמה").click()
     page.get_by_label("שם", exact=True).fill(alice_name)
     page.get_by_label("דוא״ל").fill(alice["email"])
-    page.get_by_label("סיסמה", exact=True).fill(alice["password"])
+    password = page.get_by_label("סיסמה", exact=True)
+    expect(password).to_have_attribute("minlength", "8")
+    password.fill(alice["password"])
     page.get_by_label("אימות סיסמה").fill(alice["password"])
     page.get_by_role("button", name="הרשמה", exact=True).click()
     expect(page.locator("#account-name")).to_have_text(alice_name)

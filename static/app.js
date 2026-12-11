@@ -237,7 +237,7 @@ function setAuthMode(value) {
     input.disabled = !value;
     input.required = value;
   }
-  authPassword.minLength = value ? 15 : 1;
+  authPassword.minLength = value ? 8 : 1;
   authPassword.autocomplete = value ? "new-password" : "current-password";
   authPassword.value = "";
   authConfirm.value = "";
