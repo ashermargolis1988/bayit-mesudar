@@ -134,3 +134,15 @@ def test_openapi_contract(clients):
     assert set(schemas["User"]["properties"]) == {"id", "name", "email", "created_at", "disabled_at"}
     assert set(schemas["UserSummary"]["properties"]) == {"id", "name"}
     assert "assignee_id" in schemas["TaskCreate"]["properties"]
+    expected_responses = {
+        ("/api/auth/register", "post"): {"201", "409", "422"},
+        ("/api/auth/login", "post"): {"200", "401", "422"},
+        ("/api/auth/me", "get"): {"200", "401"},
+        ("/api/tasks/{task_id}", "patch"): {"200", "400", "401", "404", "422"},
+        ("/api/tasks/{task_id}", "delete"): {"204", "401", "404", "422"},
+    }
+    for (path, method), codes in expected_responses.items():
+        assert set(paths[path][method]["responses"]) == codes
+    auth_error = paths["/api/auth/register"]["post"]["responses"]["422"]
+    assert auth_error["content"]["application/json"]["schema"]["$ref"].endswith("/AuthValidationResponse")
+    assert set(schemas["FieldError"]["properties"]) == {"loc", "type"}

@@ -55,6 +55,9 @@ def test_shared_workspace(page, new_context, credentials, site_url):
     assignee.select_option(label=bob_name)
     page.get_by_role("button", name="הוספת משימה").click()
     expect(page.get_by_role("article").filter(has_text=second_title)).to_contain_text(bob_name)
+    page.set_viewport_size({"width": 360, "height": 740})
+    expect(page.get_by_role("heading", name="משימות משותפות")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
     bob_page.goto(site_url)
     bob_page.get_by_label("דוא״ל").fill(bob["email"])
