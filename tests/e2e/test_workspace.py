@@ -119,3 +119,15 @@ def test_guest_can_use_login_with_keyboard_on_mobile(page, site_url):
     expect(page.get_by_role("heading", name="הרשמה")).to_be_visible()
     expect(page.get_by_label("שם", exact=True)).to_be_focused()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+def test_registration_rejects_mismatched_passwords(page, site_url):
+    page.goto(site_url)
+    page.get_by_role("button", name="מעבר להרשמה").click()
+    page.get_by_label("שם", exact=True).fill("Learner")
+    page.get_by_label("דוא״ל", exact=True).fill("learner@example.com")
+    page.locator("#auth-password").fill("12345678")
+    page.locator("#auth-confirm").fill("12345679")
+    page.get_by_role("button", name="הרשמה", exact=True).click()
+    expect(page.get_by_text("הסיסמאות אינן תואמות.", exact=True)).to_be_visible()
+    expect(page.locator("#auth-confirm")).to_be_focused()
+    
